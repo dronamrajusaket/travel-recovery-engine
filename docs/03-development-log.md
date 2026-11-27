@@ -188,3 +188,65 @@ All 11 tests currently pass.
 - How to check availability across an entire stay.
 - How to return reusable results from application functions.
 - How to test business rules with pytest.
+
+## 27 November 2026 — Database foundation and Git setup
+
+### Database models completed
+
+Completed the planned set of 12 database models:
+
+- Traveller
+- Hotel
+- RoomType
+- RoomInventory
+- Booking
+- BookingRoom
+- Disruption
+- DisruptionRoom
+- RecoveryAttempt
+- RecoveryTargetRoom
+- RecoveryOption
+- RecoveryOptionRoom
+
+The corresponding PostgreSQL tables were created and inspected.
+
+Database constraints were manually verified, including foreign keys, composite foreign keys, unique constraints and check constraints.
+
+Particular attention was given to maintaining consistency between bookings, hotels and room allocations, preventing invalid inventory values, and avoiding duplicate recovery targets and allocations.
+
+### Recovery data structure
+
+The database now supports the initial structure needed for disruption recovery.
+
+A disruption can be associated with affected rooms, followed by one or more recovery attempts. Each attempt can identify the rooms it intends to replace and store proposed recovery options with their room allocations.
+
+Recovery options remain proposals until approved. The database structure also supports keeping groups together by default while allowing split accommodation when explicitly permitted.
+
+### Testing
+
+Ran the full existing pytest suite.
+
+- 11 tests passed.
+- One non-fatal Starlette deprecation warning was reported.
+- The newer recovery models and their database constraints were manually checked using SQL.
+
+Automated tests specifically covering the newer recovery models still need to be added.
+
+### Git and GitHub setup
+
+Initialised Git version control and configured `.gitignore` to exclude environment files, virtual environments, caches and other unnecessary files.
+
+Created the first commit:
+
+`9e5adb5 — Initial project setup and database foundation`
+
+Connected the local repository to GitHub and successfully pushed the `main` branch.
+
+The initial commit contains 22 files covering the backend, database setup, tests, documentation and Docker configuration.
+
+### Current status
+
+The initial backend and database foundation is in place. The project is now version-controlled and backed up on GitHub.
+
+The next development phase will focus on implementing the recovery workflow, including disruption processing, candidate discovery and recovery option generation.
+
