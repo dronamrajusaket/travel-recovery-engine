@@ -250,3 +250,119 @@ The initial backend and database foundation is in place. The project is now vers
 
 The next development phase will focus on implementing the recovery workflow, including disruption processing, candidate discovery and recovery option generation.
 
+
+## 30 November 2026 — Recovery service and API implementation
+
+### Recovery service
+
+Implemented the first version of the recovery orchestration service in:
+
+`backend/services/recovery_service.py`
+
+The `start_recovery()` function handles the initial recovery workflow.
+
+It retrieves and locks the disruption record, validates its status and checks whether another active recovery attempt already exists.
+
+The service then determines which booking rooms need recovery.
+
+The recovery scope follows these rules:
+
+- A full-booking disruption targets every room.
+- A partial disruption targets only affected rooms when splitting accommodation is allowed.
+- If splitting is not allowed, all rooms in the booking are targeted, even when only some rooms are affected.
+- A partial disruption with no recorded affected rooms is rejected.
+
+Once validation succeeds, the service creates a recovery attempt, records its target rooms and changes the disruption status to `RECOVERING`.
+
+These changes are committed together in a database transaction. If an error occurs, the transaction is rolled back.
+
+The disruption record is retrieved using a row-level lock to help prevent concurrent requests from starting multiple recovery attempts.
+
+### Isolated test database
+
+Created a separate PostgreSQL database:
+
+`travel_recovery_test`
+
+Added reusable pytest fixtures in `tests/conftest.py`.
+
+The test setup creates a clean database schema for each test and provides reusable traveller, hotel, room type, booking, room allocation and disruption data.
+
+This keeps recovery service tests isolated from the development database.
+
+### Recovery service tests
+
+Created `tests/test_recovery_service.py` with seven automated tests covering:
+
+- Full-booking recovery.
+- Partial recovery when splitting is allowed.
+- Group preservation when splitting is not allowed.
+- Rejection of disruptions that are not OPEN.
+- Rejection of duplicate active recovery attempts.
+- Rejection of nonexistent disruptions.
+- Rejection of partial disruptions without affected-room records.
+
+During testing, I encountered a transaction rollback issue. An existing recovery attempt had only been flushed, not committed, before the service was called. The service correctly rolled back the uncommitted transaction. I changed the test setup to commit the existing attempt first.
+
+All seven recovery service tests now pass.
+
+### Recovery API endpoint
+
+Added a new endpoint to `backend/main.py`:
+
+`POST /disruptions/{disruption_id}/recovery-attempts`
+
+The endpoint calls the recovery service and returns:
+
+- Recovery attempt ID.
+- Disruption ID.
+- Recovery scope.
+- Attempt status.
+- Target room IDs.
+
+It also translates service errors into HTTP responses:
+
+- `404` when the disruption does not exist.
+- `409` when recovery cannot start because of a state or business-rule conflict.
+
+### API integration tests
+
+Extended `tests/test_api.py` with three recovery API tests:
+
+- Successful recovery attempt creation.
+- Request for a nonexistent disruption.
+- Request when an active recovery attempt already exists.
+
+These tests use a dependency override to connect the API to the isolated test database.
+
+All seven API tests pass, including the four existing API tests.
+
+### Full test results
+
+Ran the complete pytest suite:
+
+`python -m pytest -v`
+
+Result:
+
+- 21 tests passed.
+- No test failures.
+- One non-fatal Starlette deprecation warning related to HTTPX and TestClient.
+
+### What I learned
+
+- How to structure business logic separately from API routes.
+- How SQLAlchemy transactions, commits, flushes and rollbacks work.
+- How PostgreSQL row-level locking helps protect against concurrent operations.
+- How to create isolated database fixtures for automated tests.
+- How to use FastAPI dependency overrides during integration testing.
+- How to translate application-level errors into appropriate HTTP status codes.
+- How to test business rules and API behaviour independently.
+
+### Current status
+
+The initial recovery orchestration workflow is implemented and accessible through the API.
+
+The next phase will focus on recovery option generation: discovering alternative accommodation, checking inventory, validating room capacity and eventually ranking feasible recovery options.
+
+The recovery workflow currently creates recovery attempts and target-room records. It does not yet generate or book alternative accommodation.
