@@ -366,3 +366,76 @@ The initial recovery orchestration workflow is implemented and accessible throug
 The next phase will focus on recovery option generation: discovering alternative accommodation, checking inventory, validating room capacity and eventually ranking feasible recovery options.
 
 The recovery workflow currently creates recovery attempts and target-room records. It does not yet generate or book alternative accommodation.
+
+
+## 5 December 2026 — Availability Refactoring and Candidate Discovery
+
+### Availability checker refactoring
+
+Refactored the availability checker in `backend/check_availability.py` to support reuse by other backend services.
+
+Added `check_room_type_availability()`, which accepts an existing SQLAlchemy database session and a room type ID.
+
+The function validates:
+
+- Check-in and check-out dates.
+- Requested room quantity.
+- Availability for every night of the stay.
+- Sufficient inventory on each night.
+- Missing inventory records.
+
+Retained the existing name-based `check_availability()` function as a convenience wrapper.
+
+### Candidate discovery service
+
+Implemented `backend/services/candidate_service.py` with the `find_recovery_candidates()` function.
+
+The service:
+
+1. Loads a recovery attempt and its associated disruption and booking.
+2. Retrieves the rooms targeted for recovery.
+3. Finds room types at alternative hotels, excluding the original hotel.
+4. Checks that each room type can accommodate the largest target-room guest count.
+5. Checks that enough rooms are available for the entire stay.
+6. Returns feasible candidates without creating recovery options or reserving inventory.
+
+The initial implementation uses one room type at one alternative hotel per candidate. More complex combinations involving multiple room types or hotels can be introduced later.
+
+### Testing
+
+Added `tests/test_availability_service.py` to test the reusable availability function.
+
+Added `tests/test_candidate_service.py` with five tests covering:
+
+- Successful discovery of an available alternative hotel.
+- Insufficient inventory on one night.
+- Insufficient room capacity.
+- Missing inventory records.
+- Nonexistent recovery attempts.
+
+Ran the complete test suite:
+
+`python -m pytest -v`
+
+Result:
+
+- 31 tests passed.
+- No test failures.
+- One non-fatal Starlette deprecation warning related to HTTPX and TestClient.
+
+### What I learned
+
+- How to design reusable service functions around existing SQLAlchemy sessions.
+- How to query related database records using SQLAlchemy joins.
+- How to separate candidate discovery from recovery-option persistence.
+- Why inventory must be validated across every night of a stay.
+- Why missing inventory data must not be treated as available inventory.
+- How to test business rules using isolated database fixtures.
+
+### Current status
+
+The backend can now create recovery attempts and discover feasible alternative accommodation candidates.
+
+Candidate discovery is currently read-only. It does not yet persist recovery options, rank candidates, reserve inventory or complete replacement bookings.
+
+The next phase will focus on turning feasible candidates into recovery options and developing a ranking strategy.
